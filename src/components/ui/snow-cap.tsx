@@ -64,13 +64,16 @@ export function SnowCap({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const discardRef = useRef({ progress: discardProgress, direction: discardDirection });
   const flingRef = useRef(flingTrigger);
+  const wakeUpRef = useRef<() => void>(() => {});
 
   useEffect(() => {
     discardRef.current = { progress: discardProgress, direction: discardDirection };
+    wakeUpRef.current();
   }, [discardProgress, discardDirection]);
 
   useEffect(() => {
     flingRef.current = flingTrigger;
+    wakeUpRef.current();
   }, [flingTrigger]);
 
   useEffect(() => {
@@ -82,8 +85,9 @@ export function SnowCap({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    let animId: number;
+    let animId: number = 0;
     let isVisible = true;
+    let isRunning = false;
     let targetW = target.clientWidth || 200;
     let targetH = target.clientHeight || 100;
 
@@ -106,6 +110,7 @@ export function SnowCap({
     let isDark = document.documentElement.classList.contains('dark');
     const themeObserver = new MutationObserver(() => {
       isDark = document.documentElement.classList.contains('dark');
+      wakeUp();
     });
     themeObserver.observe(document.documentElement, {
       attributes: true,
@@ -113,6 +118,14 @@ export function SnowCap({
     });
 
     let isHovered = false;
+
+    function wakeUp() {
+      if (!isRunning && isVisible) {
+        isRunning = true;
+        animId = requestAnimationFrame(loop);
+      }
+    }
+    wakeUpRef.current = wakeUp;
 
     // Hover pop-up shed handler (for cards and buttons that shed when hovered)
     const handlePointerEnter = () => {
@@ -123,10 +136,12 @@ export function SnowCap({
         // Snow blanket fully sheds
         accumScale = 0;
       }
+      wakeUp();
     };
 
     const handlePointerLeave = () => {
       isHovered = false;
+      wakeUp();
     };
 
     if (shedOnHover) {
@@ -147,11 +162,13 @@ export function SnowCap({
         if (Math.random() < 0.3) {
           spawnFlakes(2, (dx * 0.2) + 0.4, 1.4, false);
         }
+        wakeUp();
       } else if (dislodgeOnHover && pointerSpeed > 5 && accumScale > HARD_BASE) {
         // Dislodge soft top snow only
         const lost = Math.min(accumScale - HARD_BASE, 0.05);
         accumScale -= lost;
         spawnFlakes(2, (dx * 0.2) + 0.5, 1.2, false);
+        wakeUp();
       }
     };
 
@@ -271,7 +288,7 @@ export function SnowCap({
       targetW = rect.width;
       targetH = rect.height;
 
-      const dpr = window.devicePixelRatio || 1;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
       const totalW = targetW + LEFT_PAD + RIGHT_PAD;
       const totalH = targetH + TOP_PAD + BOTTOM_PAD;
 
@@ -279,6 +296,7 @@ export function SnowCap({
       canvas.height = Math.round(totalH * dpr);
       canvas.style.width = `${totalW}px`;
       canvas.style.height = `${totalH}px`;
+      wakeUp();
     };
 
     updateDimensions();
@@ -288,21 +306,34 @@ export function SnowCap({
 
     const intersectionObserver = new IntersectionObserver(
       (entries) => {
-        for (const entry of entries) isVisible = entry.isIntersecting;
+        for (const entry of entries) {
+          isVisible = entry.isIntersecting;
+          if (isVisible) {
+            wakeUp();
+          } else if (isRunning) {
+            cancelAnimationFrame(animId);
+            isRunning = false;
+          }
+        }
       },
       { rootMargin: '80px' }
     );
     intersectionObserver.observe(target);
 
+    const unsubX = springX?.on('change', () => wakeUp());
+    const unsubY = springY?.on('change', () => wakeUp());
+
     let frameCount = 0;
 
     // Animation Loop
-    const loop = () => {
-      animId = requestAnimationFrame(loop);
-      if (!isVisible) return;
+    function loop() {
+      if (!isVisible) {
+        isRunning = false;
+        return;
+      }
 
       frameCount++;
-      const dpr = window.devicePixelRatio || 1;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
       ctx.save();
       ctx.scale(dpr, dpr);
       ctx.clearRect(0, 0, targetW + LEFT_PAD + RIGHT_PAD, targetH + TOP_PAD + BOTTOM_PAD);
@@ -522,12 +553,24 @@ export function SnowCap({
       }
 
       ctx.restore();
+
+      const hasParticles = particles.length > 0 || incomingFlakes.length > 0;
+      const isRebuilding = accumScale < 1.0 && accumScale > 0.001 && !isHovered;
+      const hasMotion = springSpeed > 0.08 || pointerSpeed > 0.4 || currentDiscard > 0.01 || flingCooldown > 0;
+
+      if (hasParticles || isRebuilding || hasMotion) {
+        animId = requestAnimationFrame(loop);
+      } else {
+        isRunning = false;
+      }
     };
 
-    animId = requestAnimationFrame(loop);
+    wakeUp();
 
     return () => {
       cancelAnimationFrame(animId);
+      unsubX?.();
+      unsubY?.();
       if (shedOnHover) {
         target.removeEventListener('pointerenter', handlePointerEnter as EventListener);
         target.removeEventListener('pointerleave', handlePointerLeave as EventListener);
@@ -538,6 +581,8 @@ export function SnowCap({
       resizeObserver.disconnect();
       intersectionObserver.disconnect();
       themeObserver.disconnect();
+      particles.length = 0;
+      incomingFlakes.length = 0;
     };
   }, [containerRef, size, springX, springY, dislodgeOnHover, shedOnHover]);
 

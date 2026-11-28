@@ -43,11 +43,14 @@ export function Header() {
               if (typeof window !== 'undefined') {
                 const swarm = (window as any).__swarmRebuild;
                 if (swarm) {
+                  if (window.scrollY > 40) {
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }
                   swarm.start?.();
                 }
               }
             }}
-            title="Rebuild page with Swarm Cursors"
+            title="Rebuild hero with Swarm Cursors"
           >
             Rebuild
           </Button>
@@ -79,12 +82,15 @@ export function Header() {
                       if (typeof window !== 'undefined') {
                         const swarm = (window as any).__swarmRebuild;
                         if (swarm) {
+                          if (window.scrollY > 40) {
+                            window.scrollTo({ top: 0, behavior: 'smooth' });
+                          }
                           swarm.start?.();
                         }
                       }
                     }}
                   >
-                    Rebuild Site
+                    Rebuild Hero
                   </button>
                    <a href="https://plain.evanpranawa.my.id" target="_blank" className="text-lg text-muted-foreground transition-colors hover:text-primary" onClick={closeSheet}>
                     Legacy Site

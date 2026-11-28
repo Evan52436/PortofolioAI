@@ -489,9 +489,14 @@
    * in screen coords on an "over"/"under" layer.
    */
   function captureModel(env, shot) {
+    const hero = env.hero || document.getElementById("home") || document.querySelector("section") || document.documentElement;
+    const heroRect = hero.getBoundingClientRect();
+    const docW = hero.clientWidth || window.innerWidth;
+    const docH = hero.clientHeight || window.innerHeight;
     const { ox, oy, sx, sy, vw, vh } = env.geom();
-    const docW = Math.max(env.scrollWidth(), vw);
-    const docH = Math.min(Math.max(env.scrollHeight(), vh), MAX_WORLD_H);
+    const html = document.documentElement;
+    const body = document.body;
+    const portfolioBox = null;
     const items = [];
     const roots = [];
     let order = 0;
@@ -506,34 +511,22 @@
     };
     const inlineCache = new Map();
     const fullClip = { l: -1e9, t: -1e9, r: 1e9, b: 1e9 };
-    const viewClip = { l: 0, t: 0, r: innerWidth, b: innerHeight };
+    const viewClip = { l: 0, t: 0, r: docW, b: docH };
     const pageBg = env.pageBg;
     const floats = [];
     const bars = [];
     let portKey = null;
-    const html = document.documentElement;
-    const body = document.body;
-    const portfolioEl = document.getElementById("portfolio");
-    let portfolioBox = null;
-    if (portfolioEl) {
-      const pr = portfolioEl.getBoundingClientRect();
-      portfolioBox = { t: pr.top - oy + sy, b: pr.bottom - oy + sy };
-    }
 
-    const conv = (r, layer) =>
-      layer === "world"
-        ? { x: r.left - ox + sx, y: r.top - oy + sy, w: r.width, h: r.height }
-        : { x: r.left, y: r.top, w: r.width, h: r.height };
-    const convClip = (c, layer) =>
-      layer === "world" ? { l: c.l - ox + sx, t: c.t - oy + sy, r: c.r - ox + sx, b: c.b - oy + sy } : { ...c };
-    const clipFor = (r, clip, layer) => {
-      if (r.left >= clip.l - 0.5 && r.top >= clip.t - 0.5 && r.right <= clip.r + 0.5 && r.bottom <= clip.b + 0.5) return null;
-      return convClip(clip, layer);
-    };
+    const conv = (r, layer) => ({
+      x: r.left - heroRect.left,
+      y: r.top - heroRect.top,
+      w: r.width,
+      h: r.height,
+    });
+    const convClip = (c, layer) => ({ ...c });
+    const clipFor = (r, clip, layer) => null;
     const inDoc = (b, layer) =>
-      layer === "world"
-        ? b.x + b.w > 0 && b.x < docW && b.y + b.h > 0 && b.y < docH
-        : b.x + b.w > 0 && b.x < innerWidth && b.y + b.h > 0 && b.y < innerHeight;
+      b.x + b.w > -10 && b.x < docW + 10 && b.y + b.h > -10 && b.y < docH + 10;
 
     function add(it, ctx) {
       it.id = items.length;
@@ -1124,7 +1117,10 @@
       }
 
       let kidClip = clip;
-      if (isScroller) {
+      if (el === hero) {
+        kidClip = fullClip;
+      }
+      else if (isScroller) {
         kidClip = fullClip;
         portKey = keyFn();
       }
@@ -1219,9 +1215,7 @@
       node.end = items.length;
     }
 
-    const rootLayer = env.isRoot ? "world" : "under";
-    const rootClip = env.isRoot ? fullClip : viewClip;
-    walk(html, { op: 1, layer: rootLayer, clip: rootClip, zTop: null, posd: false, boxItem: null }, null);
+    walk(hero, { op: 1, layer: "world", clip: fullClip, zTop: null, posd: false, boxItem: null }, null);
 
     // --------------------------------------------- repeated components (dup)
     const groups = [];
@@ -1537,13 +1531,13 @@
 .ruler-corner{position:absolute;top:0;left:0;width:20px;height:20px;background:#2c2c2c}
 .rtext{font:500 9px Inter,system-ui,-apple-system,sans-serif;fill:#8c8c8c}
 .rsel{fill:#0d99ff}
-.intro{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(.92);opacity:0;transition:opacity .35s ease,transform .45s cubic-bezier(.2,.8,.2,1);pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center}
-.intro.on{opacity:1;transform:translate(-50%,-50%)}
-.intro.gone{opacity:0;transform:translate(-50%,-50%) scale(.9)}
-.intro img{display:block;width:72px;height:72px;object-fit:cover;border-radius:20px;box-shadow:0 12px 32px rgba(0,0,0,.35);border:2px solid rgba(255,255,255,.15)}
-.intro .mono{width:72px;height:72px;border-radius:20px;background:linear-gradient(135deg,#0D99FF,#9747FF);color:#fff;font:700 32px/72px Inter,system-ui,sans-serif;text-align:center;box-shadow:0 12px 32px rgba(0,0,0,.35)}
-.intro .intro-lbl{font:600 16px/1.3 Inter,system-ui,-apple-system,sans-serif;color:#fff;letter-spacing:-0.01em;text-shadow:0 2px 8px rgba(0,0,0,.4)}
-.intro .intro-sub{font:500 12px/1.3 Inter,system-ui,-apple-system,sans-serif;color:#94a3b8;margin-top:2px}
+.intro{display:none !important}
+.intro.on{display:none !important}
+.intro.gone{display:none !important}
+.intro img{display:none !important}
+.intro .mono{display:none !important}
+.intro .intro-lbl{display:none !important}
+.intro .intro-sub{display:none !important}
 .hud{position:absolute;left:50%;bottom:20px;transform:translate(-50%,18px);opacity:0;display:flex;align-items:center;gap:10px;padding:6px 6px 6px 10px;background:rgba(30,30,30,.94);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:#fff;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.28),inset 0 0 0 1px rgba(255,255,255,.07);font:500 12px/1 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;pointer-events:auto;transition:opacity .45s ease,transform .45s cubic-bezier(.2,.8,.2,1);white-space:nowrap;user-select:none;z-index:5}
 .hud.on{opacity:1;transform:translate(-50%,0)}
 .hud .dots{display:flex;padding-left:5px}
@@ -1573,72 +1567,29 @@
   // -------------------------------------------------------------------- env
 
   function detectEnv() {
-    const se = document.scrollingElement || document.documentElement;
-    let scroller = se;
-    let isRoot = true;
-    if (se.scrollHeight <= innerHeight + 4) {
-      let best = null;
-      let bestArea = 0;
-      const all = document.body ? document.body.getElementsByTagName("*") : [];
-      for (let i = 0; i < all.length && i < 20000; i++) {
-        const el = all[i];
-        if (el.scrollHeight <= el.clientHeight + 40 || el.clientHeight < innerHeight * 0.4) continue;
-        const oy = getComputedStyle(el).overflowY;
-        if (!/(auto|scroll|overlay)/.test(oy)) continue;
-        const r = el.getBoundingClientRect();
-        const area = r.width * r.height;
-        if (area > bestArea && r.width > innerWidth * 0.35) {
-          best = el;
-          bestArea = area;
-        }
-      }
-      if (best) {
-        scroller = best;
-        isRoot = false;
-      }
-    }
+    const hero = document.getElementById("home") || document.querySelector("section") || document.documentElement;
     const env = {
-      scroller,
-      isRoot,
+      hero,
+      scroller: hero,
+      isRoot: true,
       host: null,
       pageBg: pageBackground(),
       geom() {
-        if (isRoot) {
-          return {
-            ox: 0,
-            oy: 0,
-            sx: window.scrollX,
-            sy: window.scrollY,
-            vw: document.documentElement.clientWidth,
-            vh: window.innerHeight,
-          };
-        }
-        const r = scroller.getBoundingClientRect();
+        const r = hero.getBoundingClientRect();
         return {
-          ox: r.left + scroller.clientLeft,
-          oy: r.top + scroller.clientTop,
-          sx: scroller.scrollLeft,
-          sy: scroller.scrollTop,
-          vw: scroller.clientWidth,
-          vh: scroller.clientHeight,
+          ox: 0,
+          oy: 0,
+          sx: 0,
+          sy: 0,
+          vw: hero.clientWidth || window.innerWidth,
+          vh: hero.clientHeight || window.innerHeight,
+          rect: r,
         };
       },
-      scrollHeight: () => (isRoot ? Math.max(se.scrollHeight, document.body ? document.body.scrollHeight : 0) : scroller.scrollHeight),
-      scrollWidth: () => (isRoot ? se.scrollWidth : scroller.scrollWidth),
-      scrollTo(y, x) {
-        const opts = { top: y, behavior: "instant" };
-        if (x != null) opts.left = x;
-        if (window.lenis && typeof window.lenis.scrollTo === "function") {
-          window.lenis.scrollTo(y, { immediate: true });
-        } else if (isRoot) window.scrollTo(opts);
-        else scroller.scrollTo(opts);
-      },
-      scrollBy(dy) {
-        if (window.lenis && typeof window.lenis.scrollTo === "function") {
-          window.lenis.scrollTo((window.lenis.scroll || window.scrollY || 0) + dy, { immediate: true });
-        } else if (isRoot) window.scrollBy({ top: dy, behavior: "instant" });
-        else scroller.scrollBy({ top: dy, behavior: "instant" });
-      },
+      scrollHeight: () => hero.scrollHeight || hero.clientHeight,
+      scrollWidth: () => hero.scrollWidth || hero.clientWidth,
+      scrollTo(y, x) {},
+      scrollBy(dy) {},
     };
     return env;
   }
@@ -1654,10 +1605,16 @@
       // The overlay holds screenshot crops of cross-origin iframes and video, which the page's own
       // scripts must never be able to read back. So: a closed shadow root, on a plain <div> rather
       // than a custom tag (a page could define that tag and reach a closed root via ElementInternals).
+      const heroTarget = env.hero || document.getElementById("home") || document.querySelector("section") || document.documentElement;
       const host = document.createElement("div");
       host.setAttribute("data-swarm-rebuild", "");
-      host.style.cssText =
-        "all:initial !important;position:fixed !important;inset:0 !important;z-index:2147483647 !important;display:block !important;pointer-events:auto !important;contain:strict !important;opacity:1;transition:opacity .6s ease;";
+      if (heroTarget && heroTarget !== document.documentElement) {
+        host.style.cssText =
+          "all:initial !important;position:absolute !important;inset:0 !important;z-index:30 !important;display:block !important;pointer-events:auto !important;contain:paint !important;opacity:1;transition:opacity .6s ease;";
+      } else {
+        host.style.cssText =
+          "all:initial !important;position:fixed !important;inset:0 !important;z-index:2147483647 !important;display:block !important;pointer-events:auto !important;contain:strict !important;opacity:1;transition:opacity .6s ease;";
+      }
       env.host = host;
       this.host = host;
       const root = host.attachShadow({ mode: "closed" });
@@ -1718,34 +1675,25 @@
         this.bg.style.backgroundRepeat = pb.repeat;
       }
       this.makeIntroLogo();
-      document.documentElement.appendChild(host);
+      if (heroTarget && heroTarget !== document.documentElement) {
+        heroTarget.appendChild(host);
+      } else {
+        document.documentElement.appendChild(host);
+      }
       this.measure();
     }
 
     makeIntroLogo() {
-      this.intro.innerHTML = "";
-      const img = document.createElement("img");
-      img.onerror = () => {
-        img.remove();
-        const d = document.createElement("div");
-        d.className = "mono";
-        d.textContent = "EP";
-        this.intro.prepend(d);
-      };
-      img.src = "/epuy.webp";
-      this.intro.appendChild(img);
-      const txt = document.createElement("div");
-      txt.innerHTML = '<div class="intro-lbl">Evan Pranawa Armansyah</div><div class="intro-sub">Swarm Cursors · Prototyping live</div>';
-      this.intro.appendChild(txt);
+      if (this.intro) this.intro.innerHTML = "";
     }
 
     measure() {
-      this.W = innerWidth;
-      this.H = innerHeight;
-      this.g = this.env.geom();
-      const g = this.g;
-      this.port.style.left = g.ox + "px";
-      this.port.style.top = g.oy + "px";
+      const g = this.env.geom();
+      this.W = g.vw;
+      this.H = g.vh;
+      this.g = g;
+      this.port.style.left = "0px";
+      this.port.style.top = "0px";
       this.port.style.width = g.vw + "px";
       this.port.style.height = g.vh + "px";
     }
@@ -1753,12 +1701,11 @@
     get vp() {
       if (this.frozen) return this.frozen;
       const g = this.env.geom();
-      return { ...g, ox: this.g.ox, oy: this.g.oy };
+      return { ...g, ox: 0, oy: 0 };
     }
 
     syncWorld() {
-      const vp = this.vp;
-      this.world.style.transform = `translate(${-vp.sx}px,${-vp.sy}px)`;
+      this.world.style.transform = "translate(0px,0px)";
     }
 
     mount(model) {
@@ -2162,7 +2109,7 @@
         const side = n % 2 === 0;
         const p = this.fromViewport(side ? vp.ox - 40 - rand(0, 200) : vp.ox + vp.vw + 40 + rand(0, 200), vp.oy + rand(0.05, 0.95) * vp.vh);
         const c = this.makeCursor(p.x, p.y, n < MIN_AGENTS);
-        c.follow = true;
+        c.follow = false;
         this.cursors.push(c);
       }
     }
@@ -2386,8 +2333,7 @@
         return;
       }
       if (!this.started) {
-        const center = this.fromViewport(vp.ox + vp.vw / 2, vp.oy + vp.vh / 2);
-        if (this.follow(dt, this.cursors, center, 0.7) && this.ready) this.start();
+        if (this.ready) this.start();
         return;
       }
       if (this.cursors.some((c) => c.follow))
@@ -3265,7 +3211,7 @@
       comp.connect(out);
       out.connect(ctx.destination);
       const verb = ctx.createConvolver();
-      verb.buffer = this.impulse(3.2, 2.4);
+      verb.buffer = this.impulse(0.35, 2.0);
       const wet = ctx.createGain();
       wet.gain.value = 0.5;
       verb.connect(wet);
@@ -3273,7 +3219,7 @@
       this.out = out;
       this.master = master;
       this.verb = verb;
-      this.noiseBuf = this.noise(1.5);
+      this.noiseBuf = this.noise(0.12);
       this.t0 = this.now();
       return true;
     }
@@ -3701,10 +3647,8 @@
       this.renderSoundBtn();
       this.sfx.intro();
       this.view.bg.classList.add("on");
-      this.view.intro.classList.add("on");
       this.view.hud.classList.add("on");
       const mark = (k) => (this.timing[k] = Math.round(performance.now() - this.t0));
-      await sleep(520);
       await unhidePage();
       mark("blank");
       if (this.dead) return;
@@ -3712,7 +3656,7 @@
       mark("scan");
       if (this.dead) return;
       try {
-        await Promise.race([document.fonts.ready, sleep(1200)]);
+        await Promise.race([document.fonts.ready, sleep(300)]);
       } catch (_) {}
       mark("fonts");
       this.view.measure();
@@ -3734,29 +3678,11 @@
       this.engine.setModel(model);
       this.model = model;
       mark("mount");
-      const wait = 1500 - (performance.now() - this.t0);
-      if (wait > 0) await sleep(wait);
-      if (this.dead) return;
       this.engine.start();
     }
 
     async scan() {
-      const env = this.env;
-      const g = env.geom();
-      const H = env.scrollHeight();
-      if (H <= g.vh * 1.25) return;
-      this.view.frozen = { ...this.view.vp };
-      const steps = Math.min(28, Math.ceil(H / (g.vh * 0.85)));
-      for (let i = 1; i <= steps && !this.dead; i++) {
-        env.scrollTo(Math.min(H, (H / steps) * i));
-        await nextFrame();
-        await sleep(30);
-      }
-      env.scrollTo(g.sy, g.sx);
-      await nextFrame();
-      await sleep(750);
-      env.scrollTo(g.sy, g.sx);
-      this.view.frozen = null;
+      return;
     }
 
     bind() {
@@ -3934,7 +3860,7 @@
       const v = this.view;
       const workers = E.cursors.filter((c) => c.worked).length + E.retired;
       const secs = (E.endTime - E.startTime).toFixed(1);
-      v.status.innerHTML = `Rebuilt by <b>${workers}</b> agents in <b>${secs}s</b>`;
+      v.status.innerHTML = `Hero rebuilt by <b>${workers}</b> agents in <b>${secs}s</b>`;
       v.barFill.style.width = "100%";
       v.dots.innerHTML = "";
       v.root.querySelector('[data-a="tour"]').hidden = true;
@@ -3943,6 +3869,7 @@
     }
 
     destroy(reveal) {
+      if (app === this) app = null;
       unhidePage();
       if (this.sfx) {
         if (reveal) this.sfx.release();
@@ -3958,7 +3885,29 @@
         this.dead = true;
         cancelAnimationFrame(this.raf);
         for (const u of this.unbinds || []) u();
-        this.view.host.remove();
+        this.unbinds = [];
+        if (this.view && this.view.host) {
+          this.view.host.remove();
+        }
+        if (this.engine) {
+          this.engine.items = null;
+          this.engine.tasks = null;
+          this.engine.groups = null;
+          this.engine.guides = null;
+          this.engine.cursors = [];
+          this.engine = null;
+        }
+        if (this.view) {
+          this.view.cursorEls.clear();
+          this.view.world = null;
+          this.view.port = null;
+          this.view.over = null;
+          this.view.under = null;
+          this.view.bg = null;
+          this.view = null;
+        }
+        this.model = null;
+        this.sfx = null;
       };
       if (reveal) {
         this.engine.releasing = true;
@@ -3969,7 +3918,9 @@
         }
         this.view.hud.classList.remove("on");
         setTimeout(() => {
-          this.view.host.style.setProperty("opacity", "0", "important");
+          if (this.view && this.view.host) {
+            this.view.host.style.setProperty("opacity", "0", "important");
+          }
         }, 450);
         setTimeout(finish, 1150);
       } else {
@@ -3978,7 +3929,8 @@
         this.dead = true;
         cancelAnimationFrame(this.raf);
         for (const u of this.unbinds || []) u();
-        setTimeout(() => this.view.host.remove(), 260);
+        this.unbinds = [];
+        setTimeout(finish, 260);
       }
     }
   }
